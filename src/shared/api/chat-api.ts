@@ -19,6 +19,12 @@ export type FetchPageParams = {
   limit: number
 }
 
+export type FetchSinceParams = {
+  /** Return messages with a greater seq: the last seq the client has with no gap below it. */
+  afterSeq: number
+  limit: number
+}
+
 export type SendMessageRequest = {
   /** Generated once by the client and reused for every retry; the server's idempotency key. */
   clientId: string
@@ -42,8 +48,12 @@ export type ChatApi = {
    * overlap; fewer than `limit` messages means there is nothing older.
    */
   fetchPage(params: FetchPageParams): Promise<readonly ServerMessage[]>
-  /** Every message with a seq greater than `afterSeq`, oldest first. For catching up after a gap. */
-  fetchSince(afterSeq: number): Promise<readonly ServerMessage[]>
+  /**
+   * Up to `limit` messages with a seq greater than `afterSeq`, oldest first. For catching up after
+   * a gap, page by page: fewer than `limit` messages means the client has caught up. Never
+   * unbounded, so a client that was away for long does not get the whole backlog in one response.
+   */
+  fetchSince(params: FetchSinceParams): Promise<readonly ServerMessage[]>
   /** Idempotent by `clientId`: a repeat returns the message accepted the first time. */
   send(request: SendMessageRequest): Promise<SendMessageResponse>
   fetchQuota(): Promise<MessageQuota>

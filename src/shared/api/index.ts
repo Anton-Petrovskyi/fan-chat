@@ -2,6 +2,7 @@ export type { Access, BillingBackend } from './billing-backend'
 export type {
   ChatApi,
   FetchPageParams,
+  FetchSinceParams,
   IncomingListener,
   MessageQuota,
   SendMessageRequest,

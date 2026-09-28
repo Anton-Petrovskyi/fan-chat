@@ -6,6 +6,7 @@ import type {
   ChatApi,
   FaultInjection,
   FetchPageParams,
+  FetchSinceParams,
   IncomingListener,
   MessageQuota,
   SendMessageRequest,
@@ -80,8 +81,11 @@ export class MockChatServer implements ChatApi {
     })
   }
 
-  fetchSince(afterSeq: number): Promise<readonly ServerMessage[]> {
-    return this.network.request(() => this.range(Math.max(1, afterSeq + 1), lastSeqOf(this.state) + 1))
+  fetchSince({ afterSeq, limit }: FetchSinceParams): Promise<readonly ServerMessage[]> {
+    return this.network.request(() => {
+      const from = Math.max(1, afterSeq + 1)
+      return this.range(from, Math.min(from + limit, lastSeqOf(this.state) + 1))
+    })
   }
 
   send(request: SendMessageRequest): Promise<SendMessageResponse> {

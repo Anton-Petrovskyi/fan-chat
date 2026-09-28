@@ -1,2 +1,7 @@
-// Public API of the paywall feature: purchase and restore flow and paywall UI (Chunk 4).
-export {}
+export { PaywallContext } from './model/paywall-context'
+export type { PaywallRuntime } from './model/paywall-context'
+export { PurchaseFlow } from './model/purchase-flow'
+export type { ProductCatalog, PurchaseFlowDeps } from './model/purchase-flow'
+export { useEntitlement } from './model/use-entitlement'
+export { useProductCatalog } from './model/use-product-catalog'
+export { usePurchaseFlow } from './model/use-purchase-flow'

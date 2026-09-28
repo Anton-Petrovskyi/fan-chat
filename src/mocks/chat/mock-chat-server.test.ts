@@ -28,7 +28,8 @@ function setup(storage = new MemoryStorage()) {
   const server = new MockChatServer({ storage, clock, faults, billing })
   const send = (clientId: string, text = `text of ${clientId}`) =>
     settle(() => server.send({ clientId, text }))
-  const since = async (afterSeq = HISTORY_SIZE) => (await settle(() => server.fetchSince(afterSeq)))[1] ?? []
+  const since = async (afterSeq = HISTORY_SIZE, limit = PAGE_SIZE) =>
+    (await settle(() => server.fetchSince({ afterSeq, limit })))[1] ?? []
   const grantAccess = async () => {
     const [, transaction] = await settle(() => store.purchase(ALL_ACCESS_PRODUCT.id))
     if (transaction) await settle(() => billing.confirmPurchase(transaction.transactionId))
@@ -104,6 +105,17 @@ describe('MockChatServer pagination', () => {
 
     expect(seqsOf(await since(HISTORY_SIZE + 1))).toEqual([HISTORY_SIZE + 2])
     expect(await since(HISTORY_SIZE + 2)).toEqual([])
+  })
+
+  it('fetchSince returns at most limit messages, and the next call continues where the page ended', async () => {
+    const { server, since } = setup()
+    await settle(() => server.simulateIncoming(5))
+
+    const first = await since(HISTORY_SIZE, 3)
+    const second = await since(first[first.length - 1].seq, 3)
+
+    expect(seqsOf(first)).toEqual(range(HISTORY_SIZE + 1, HISTORY_SIZE + 3))
+    expect(seqsOf(second)).toEqual(range(HISTORY_SIZE + 4, HISTORY_SIZE + 5))
   })
 })
 
@@ -231,7 +243,7 @@ describe('MockChatServer failures', () => {
     // No timer is advanced: a call that waited for the latency would never settle here.
     await expect(server.send({ clientId: 'c1', text: 'x' })).rejects.toMatchObject({ recoverable: true })
     await expect(server.fetchPage({ limit: PAGE_SIZE })).rejects.toBeInstanceOf(NetworkError)
-    await expect(server.fetchSince(0)).rejects.toBeInstanceOf(NetworkError)
+    await expect(server.fetchSince({ afterSeq: 0, limit: PAGE_SIZE })).rejects.toBeInstanceOf(NetworkError)
     await expect(server.fetchQuota()).rejects.toBeInstanceOf(NetworkError)
 
     await faults.set({ offline: false })

@@ -1,2 +1,15 @@
-// Public API of the chat feature: outbox, sync engine, pagination (Chunk 2) and chat UI (Chunk 3).
-export {}
+// Public API of the chat feature: runtime (stores, sync engine, pagination), its context and hooks.
+// The chat UI joins in Chunk 3.
+export { legacyPerAttemptIdPolicy, stableClientIdPolicy } from './lib/client-id-policy'
+export type { ClientIdPolicy } from './lib/client-id-policy'
+export { createChatRuntime } from './model/chat-runtime'
+export type { ChatRuntime, ChatRuntimeDeps } from './model/chat-runtime'
+export { ChatRuntimeContext } from './model/chat-runtime-context'
+export { useChatThread } from './model/use-chat-thread'
+export { useConnectivity } from './model/use-connectivity'
+export { useLoadOlder } from './model/use-load-older'
+export type { LoadOlder } from './model/use-load-older'
+export { useMessageActions } from './model/use-message-actions'
+export type { MessageActions } from './model/use-message-actions'
+export { useSendMessage } from './model/use-send-message'
+export type { SendMessage } from './model/use-send-message'

@@ -1,1 +1,5 @@
-export type { Access, Entitlement, EntitlementError, PurchaseFlow } from './model/types'
+export { entitlementMachine, INITIAL_ENTITLEMENT } from './lib/entitlement-machine'
+export type { EntitlementEvent } from './lib/entitlement-machine'
+export { createEntitlementStore } from './model/entitlement-store'
+export type { EntitlementStore, EntitlementStoreDeps, EntitlementStoreState } from './model/entitlement-store'
+export type { Access, Entitlement, EntitlementError, EntitlementFlow } from './model/types'

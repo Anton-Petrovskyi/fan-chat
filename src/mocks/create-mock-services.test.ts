@@ -1,4 +1,4 @@
-import { FREE_MESSAGE_QUOTA } from '@/shared/config'
+import { FREE_MESSAGE_QUOTA, HISTORY_SIZE, PAGE_SIZE } from '@/shared/config'
 import { CounterIdGenerator, systemClock } from '@/shared/lib'
 import { MemoryStorage, SERVER_KEY_PREFIX } from '@/shared/storage'
 
@@ -42,7 +42,9 @@ describe('createMockServices', () => {
 
     await services.serverControls.reset()
 
-    const [, since] = await settle(() => services.chatApi.fetchSince(0))
+    const [, since] = await settle(() =>
+      services.chatApi.fetchSince({ afterSeq: HISTORY_SIZE, limit: PAGE_SIZE })
+    )
     const [, restored] = await settle(() => services.purchaseStore.restore())
     expect(since?.some((message) => message.clientId === 'c1')).toBe(false)
     expect(await quota()).toMatchObject({ kind: 'limited', remaining: FREE_MESSAGE_QUOTA })

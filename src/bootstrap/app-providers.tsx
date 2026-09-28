@@ -12,6 +12,8 @@ import { StatusBar } from 'expo-status-bar'
 import { logger } from '@/shared/lib'
 import { fontFamily } from '@/shared/theme'
 
+import { RuntimeProvider } from './runtime-provider'
+
 // Keep the native splash up until fonts are ready, so there is no flash of the system font.
 SplashScreen.preventAutoHideAsync().catch((error: unknown) =>
   logger.warn('Splash screen stayed visible', error)
@@ -28,7 +30,7 @@ export type AppProvidersProps = {
   children: ReactNode
 }
 
-/** Root providers: gestures, safe areas, keyboard, fonts. Services and stores join in later chunks. */
+/** Root providers: gestures, safe areas, keyboard, fonts, and the app runtime (services, stores, sync). */
 export function AppProviders({ children }: AppProvidersProps) {
   const [fontsLoaded, fontError] = useFonts(APP_FONTS)
   if (!fontsLoaded && !fontError) return null
@@ -43,7 +45,7 @@ export function AppProviders({ children }: AppProvidersProps) {
       <SafeAreaProvider>
         <KeyboardProvider>
           <StatusBar style="dark" />
-          {children}
+          <RuntimeProvider>{children}</RuntimeProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
