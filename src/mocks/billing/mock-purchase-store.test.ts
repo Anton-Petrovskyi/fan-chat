@@ -74,6 +74,22 @@ describe('MockPurchaseStore', () => {
     expect(restored).toEqual([transaction])
   })
 
+  it('clearing the account forgets its purchases, also after a restart; a new purchase still works', async () => {
+    const storage = new MemoryStorage()
+    const { store, purchase } = setup(storage)
+    const [, earlier] = await purchase()
+
+    await store.clearAccount()
+
+    const [, restored] = await settle(() => store.restore())
+    const [, restoredAfterRestart] = await settle(() => setup(storage).store.restore())
+    const [error] = await purchase()
+    expect(restored).toEqual([])
+    expect(restoredAfterRestart).toEqual([])
+    expect(store.findTransaction(earlier?.transactionId ?? '')).toBeNull()
+    expect(error).toBeNull()
+  })
+
   it('rejects an unknown product with PurchaseFailed', async () => {
     const { purchase } = setup()
 

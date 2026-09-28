@@ -75,6 +75,14 @@ export class MockPurchaseStore implements PurchaseStore, TransactionLookup {
     return this.transactions
   }
 
+  /** A fresh store account (dev tools): earlier purchases are gone, so restore finds nothing. */
+  async clearAccount(): Promise<void> {
+    await this.writes.run(async () => {
+      await this.storage.removeItem(STORAGE_KEYS.serverAppStore)
+      this.transactions = []
+    })
+  }
+
   findTransaction(transactionId: string): PurchaseTransaction | null {
     return this.transactions.find((transaction) => transaction.transactionId === transactionId) ?? null
   }

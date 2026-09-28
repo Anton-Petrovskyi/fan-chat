@@ -118,8 +118,9 @@ export class MockChatServer implements ChatApi {
     if (!this.faults.get().offline) this.incoming.emit(messages)
   }
 
-  /** Forgets accepted messages, client ids and the quota. The history seed stays. */
+  /** Forgets accepted messages, client ids and the quota; drops requests in flight. The seed stays. */
   async reset(): Promise<void> {
+    this.network.dropConnections()
     await this.writes.run(() => this.commit(this.freshState()))
   }
 

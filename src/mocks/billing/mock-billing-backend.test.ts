@@ -135,4 +135,18 @@ describe('MockBillingBackend', () => {
 
     expect(backend.readAccess()).toEqual({ kind: 'none' })
   })
+
+  it('reset drops a delayed confirmation in flight: its answer is lost and no access is granted', async () => {
+    const { backend, faults, buy } = setup()
+    await faults.set({ backendConfirmation: 'delayed' })
+    const transactionId = await buy()
+    const inFlight = tryCatch(() => backend.confirmPurchase(transactionId))
+    await jest.advanceTimersByTimeAsync(MOCK_LATENCY_MS + CONFIRMATION_DELAY_MS / 2)
+
+    await backend.reset()
+    await jest.runAllTimersAsync()
+
+    expect((await inFlight)[0]).toBeInstanceOf(NetworkError)
+    expect(backend.readAccess()).toEqual({ kind: 'none' })
+  })
 })

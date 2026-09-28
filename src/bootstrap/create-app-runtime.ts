@@ -2,11 +2,14 @@ import { createEntitlementStore } from '@/entities/entitlement'
 import type { EntitlementStore } from '@/entities/entitlement'
 import { createChatRuntime, legacyPerAttemptIdPolicy, stableClientIdPolicy } from '@/features/chat'
 import type { ChatRuntime, ClientIdPolicy } from '@/features/chat'
+import type { DevControlsRuntime } from '@/features/dev-controls'
 import { PurchaseFlow } from '@/features/paywall'
 import type { PaywallRuntime } from '@/features/paywall'
 import { createMockServices } from '@/mocks'
 import type { MockServices } from '@/mocks'
+import { DEFAULT_FAULT_FLAGS } from '@/shared/api'
 import type { FaultFlags } from '@/shared/api'
+import { tryCatch } from '@/shared/lib'
 import type { Clock, IdGenerator } from '@/shared/lib'
 import type { KeyValueStorage } from '@/shared/storage'
 
@@ -21,7 +24,11 @@ export type AppRuntime = {
   services: MockServices
   chat: ChatRuntime
   paywall: PaywallRuntime
+  devControls: DevControlsRuntime
 }
+
+/** What starting and resetting work on; the dev controls are built on top of it. */
+type CoreRuntime = Omit<AppRuntime, 'devControls'>
 
 /**
  * The composition root: the fake backend, the chat and the paywall over one storage. The fault
@@ -49,18 +56,50 @@ export function createAppRuntime({ storage, clock, ids }: AppRuntimeDeps): AppRu
     if (now.online && !before.online) void refreshPaidAccess(purchaseFlow)
   })
   followAccess(chat, entitlement)
-  return { services, chat, paywall: { entitlement, purchaseFlow } }
+  const core: CoreRuntime = { services, chat, paywall: { entitlement, purchaseFlow } }
+  return {
+    ...core,
+    devControls: {
+      faults,
+      serverControls: services.serverControls,
+      resetEverything: () => resetEverything(core),
+    },
+  }
 }
 
 /**
  * Starts what runs while the app is open and returns the matching stop. Launch counts as a
  * reconnect: a purchase left pending by a restart is confirmed, and access is re-read.
  */
-export function startAppRuntime({ chat, paywall }: AppRuntime): () => void {
+export function startAppRuntime({ chat, paywall }: CoreRuntime): () => void {
   chat.engine.start()
   void paywall.purchaseFlow.loadProducts()
   void refreshPaidAccess(paywall.purchaseFlow)
   return () => chat.engine.stop()
+}
+
+/**
+ * "Reset everything" in the developer tools: stop, clear, then start as on a first launch. The
+ * history seed and the store account stay, so "Restore purchases" can bring access back.
+ * The server goes first: resetting it drops the requests still in flight, so no answer from
+ * before the reset can land in the cleared client state. The app starts again even when a step
+ * failed, and the failure is passed on for the sheet to show.
+ */
+async function resetEverything(runtime: CoreRuntime): Promise<void> {
+  runtime.chat.engine.stop()
+  const [error] = await tryCatch(() => clearEverything(runtime))
+  // The stop returned here is not needed: `RuntimeProvider` keeps the one from launch, same engine.
+  startAppRuntime(runtime)
+  if (error) throw error
+}
+
+/** Server, then the client's conversation, outbox and access, then the switches (network back on). */
+async function clearEverything({ services, chat, paywall }: CoreRuntime): Promise<void> {
+  await services.serverControls.reset()
+  await chat.thread.getState().reset()
+  await chat.outbox.getState().reset()
+  await paywall.entitlement.getState().dispatch({ type: 'reset' })
+  await services.faults.set(DEFAULT_FAULT_FLAGS)
 }
 
 /** "New client id per retry" brings the duplicate bug back for the demo; the default is the fix. */

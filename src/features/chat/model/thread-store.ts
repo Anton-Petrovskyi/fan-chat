@@ -27,6 +27,11 @@ export type ThreadState = {
   receive(messages: readonly ServerMessage[]): Promise<void>
   setLoadingOlder(isLoadingOlder: boolean): void
   setQuota(quota: MessageQuota): void
+  /**
+   * "Reset everything": empty, as on a first launch, and the cache is removed. Rejects when the
+   * cache could not be removed, so the caller can say the reset did not finish.
+   */
+  reset(): Promise<void>
 }
 
 export type ThreadStore = StoreApi<ThreadState>
@@ -100,6 +105,13 @@ export function createThreadStore({ storage }: ThreadStoreDeps): ThreadStore {
 
       setLoadingOlder: (isLoadingOlder) => set({ isLoadingOlder }),
       setQuota: (quota) => set({ quota }),
+
+      async reset() {
+        lastWritten = null
+        set({ messages: [], lastSeq: 0, hasMoreOlder: false, isLoadingOlder: false, quota: null })
+        // Queued behind every cache write already on its way, so none of them lands after it.
+        await writes.run(() => storage.removeItem(STORAGE_KEYS.clientThread))
+      },
     }
   })
 }

@@ -77,4 +77,26 @@ describe('thread store', () => {
 
     expect(state()).toMatchObject({ messages: [], lastSeq: 0, hasMoreOlder: false })
   })
+
+  it('reset empties the conversation and its cache, so a relaunch also starts from a first load', async () => {
+    const { storage, state } = setup()
+    await state().receiveNewestPage(range(951, 1_000), PAGE_SIZE)
+    state().setQuota({ kind: 'unlimited' })
+
+    await state().reset()
+
+    const empty = { messages: [], lastSeq: 0, hasMoreOlder: false, isLoadingOlder: false, quota: null }
+    expect(state()).toMatchObject(empty)
+    expect(setup(storage).state()).toMatchObject(empty)
+  })
+
+  it('reset removes the cache after a write that was already on its way, not before it', async () => {
+    const { storage, state } = setup()
+    const receiving = state().receiveNewestPage(range(1, 10), PAGE_SIZE)
+
+    await state().reset()
+    await receiving
+
+    expect(storage.getItem(STORAGE_KEYS.clientThread)).toBeNull()
+  })
 })

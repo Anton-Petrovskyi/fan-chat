@@ -58,7 +58,9 @@ export class MockBillingBackend implements BillingBackend {
     return accessAt(this.state, this.clock.now())
   }
 
+  /** Forgets every confirmation and drops requests in flight. */
   async reset(): Promise<void> {
+    this.network.dropConnections()
     await this.writes.run(() => this.commit({ confirmations: {} }))
   }
 

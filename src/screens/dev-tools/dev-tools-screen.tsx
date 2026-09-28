@@ -1,30 +1,45 @@
-import { View } from 'react-native'
+import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { makeStyles } from '@/shared/theme'
-import { AppText, Screen } from '@/shared/ui'
+import { router } from 'expo-router'
 
-/** Placeholder until Chunk 5. Presented as a form sheet. */
+import type { Entitlement } from '@/entities/entitlement'
+import { useConnectivity, useSendMessage, useSyncStatus } from '@/features/chat'
+import { DevControlsPanel } from '@/features/dev-controls'
+import { useEntitlement } from '@/features/paywall'
+import { makeStyles, useTheme } from '@/shared/theme'
+
+/**
+ * The developer tools form sheet. The status block needs the chat and the paywall, which the
+ * dev-controls feature may not import, so the screen reads them and passes them down.
+ * The scroll view is the route's root view on purpose: react-native-screens sizes a form sheet's
+ * scroll view only when it is a direct child of the sheet; one level deeper it is drawn out of sight.
+ */
 export function DevToolsScreen() {
+  const online = useConnectivity()
+  const { waiting, failed, lastSeq } = useSyncStatus()
+  const { quota } = useSendMessage()
+  const access = useEntitlement(selectAccessKind)
+  const flow = useEntitlement(selectFlow)
+  const pendingTransactionId = useEntitlement(selectPendingTransactionId)
+  const status = { online, waiting, failed, lastSeq, quota, access, flow, pendingTransactionId }
+  const { spacing } = useTheme()
+  const insets = useSafeAreaInsets()
   const styles = useStyles()
   return (
-    <Screen edges={BOTTOM_EDGE}>
-      <View style={styles.content}>
-        <AppText variant="title" tone="foreground" accessibilityRole="header">
-          {copy.title}
-        </AppText>
-        <AppText tone="muted">{copy.body}</AppText>
-      </View>
-    </Screen>
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+      <DevControlsPanel status={status} onClose={() => router.back()} />
+    </ScrollView>
   )
 }
 
-const BOTTOM_EDGE = ['bottom'] as const
+const selectAccessKind = (entitlement: Entitlement) => entitlement.access.kind
+const selectFlow = (entitlement: Entitlement) => entitlement.flow
+const selectPendingTransactionId = (entitlement: Entitlement) => entitlement.pendingTransactionId
 
 const useStyles = makeStyles((t) => ({
-  content: { gap: t.spacing.md, padding: t.spacing.xxl },
+  root: { backgroundColor: t.colors.bg },
+  content: { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.lg },
 }))
-
-const copy = {
-  title: 'Developer tools',
-  body: 'Failure switches and reset will appear here.',
-} as const

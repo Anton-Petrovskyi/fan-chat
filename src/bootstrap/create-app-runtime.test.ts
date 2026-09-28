@@ -1,6 +1,7 @@
 import { ALL_ACCESS_PRODUCT } from '@/mocks'
 import { settle } from '@/mocks/test-utils'
-import { FREE_MESSAGE_QUOTA, MOCK_LATENCY_MS } from '@/shared/config'
+import { DEFAULT_FAULT_FLAGS } from '@/shared/api'
+import { FREE_MESSAGE_QUOTA, HISTORY_SIZE, MOCK_LATENCY_MS } from '@/shared/config'
 import { CounterIdGenerator, systemClock } from '@/shared/lib'
 import { MemoryStorage, STORAGE_KEYS } from '@/shared/storage'
 
@@ -18,6 +19,33 @@ async function setup(storage = new MemoryStorage(), ids = new CounterIdGenerator
 const idle = () => jest.runAllTimersAsync()
 
 const accessOf = ({ paywall }: AppRuntime) => paywall.entitlement.getState().access.kind
+
+/** What the user and the status block can see, without timestamps: the history is anchored to launch or reset. */
+function visibleState({ chat, paywall, services }: AppRuntime) {
+  const { messages, lastSeq, hasMoreOlder, quota } = chat.thread.getState()
+  const { access, flow, pendingTransactionId, processedTransactionIds, lastError } =
+    paywall.entitlement.getState()
+  return {
+    messages: messages.map(({ seq, text, authorId, clientId }) => ({ seq, text, authorId, clientId })),
+    lastSeq,
+    hasMoreOlder,
+    quota,
+    outbox: chat.outbox.getState().items,
+    online: chat.connection.getState().online,
+    entitlement: { access, flow, pendingTransactionId, processedTransactionIds, lastError },
+    faults: services.faults.get(),
+  }
+}
+
+/** Removals fail while `failRemovals` is set, like a disk that refuses a delete. */
+class FailingRemovalStorage extends MemoryStorage {
+  failRemovals = false
+
+  async removeItem(key: string): Promise<void> {
+    if (this.failRemovals) throw new Error('Disk refused the removal')
+    await super.removeItem(key)
+  }
+}
 
 /** A store purchase confirmed by the backend without this app knowing (another device, support). */
 async function grantAccessElsewhere({ services }: AppRuntime) {
@@ -153,5 +181,86 @@ describe('createAppRuntime', () => {
       access: { kind: 'active' },
       pendingTransactionId: null,
     })
+  })
+})
+
+describe('resetEverything', () => {
+  it('returns to a first launch: newest history page, empty outbox, no access, full quota, default switches', async () => {
+    const app = await setup()
+    await app.chat.engine.send('sent before the reset')
+    await idle()
+    await settle(() => app.paywall.purchaseFlow.purchase(ALL_ACCESS_PRODUCT.id))
+    await app.services.faults.set({ offline: true, legacyIdPerRetry: true, purchaseOutcome: 'fail' })
+    await app.chat.engine.send('still waiting at the reset')
+    await idle()
+
+    await settle(() => app.devControls.resetEverything())
+    const firstLaunch = await setup()
+    app.stop()
+    const relaunched = await setup(app.storage, app.ids)
+
+    expect(visibleState(app)).toMatchObject({
+      lastSeq: HISTORY_SIZE,
+      outbox: [],
+      quota: { kind: 'limited', remaining: FREE_MESSAGE_QUOTA },
+      entitlement: { access: { kind: 'none' }, processedTransactionIds: [] },
+      faults: DEFAULT_FAULT_FLAGS,
+    })
+    expect(visibleState(app)).toEqual(visibleState(firstLaunch))
+    expect(visibleState(relaunched)).toEqual(visibleState(firstLaunch))
+  })
+
+  it('keeps the store account, so Restore purchases brings access back afterwards', async () => {
+    const app = await setup()
+    await settle(() => app.paywall.purchaseFlow.purchase(ALL_ACCESS_PRODUCT.id))
+    const bought = accessOf(app)
+
+    await settle(() => app.devControls.resetEverything())
+    const afterReset = accessOf(app)
+    await settle(() => app.paywall.purchaseFlow.restore())
+
+    expect([bought, afterReset, accessOf(app)]).toEqual(['active', 'none', 'active'])
+    expect(app.chat.thread.getState().quota).toEqual({ kind: 'unlimited' })
+  })
+
+  it('after "Clear store purchases", Restore reports nothing to restore', async () => {
+    const app = await setup()
+    await settle(() => app.paywall.purchaseFlow.purchase(ALL_ACCESS_PRODUCT.id))
+    await settle(() => app.devControls.resetEverything())
+
+    await app.devControls.serverControls.clearStoreAccount()
+    await settle(() => app.paywall.purchaseFlow.restore())
+
+    expect(app.paywall.entitlement.getState()).toMatchObject({
+      access: { kind: 'none' },
+      lastError: { code: 'nothing-to-restore' },
+    })
+  })
+
+  it('a message in flight when the reset starts does not come back after it', async () => {
+    const app = await setup()
+    void app.chat.engine.send('in flight during the reset')
+    await jest.advanceTimersByTimeAsync(MOCK_LATENCY_MS / 2)
+
+    await settle(() => app.devControls.resetEverything())
+
+    const texts = app.chat.thread.getState().messages.map((message) => message.text)
+    expect(texts).not.toContain('in flight during the reset')
+    expect(app.chat.outbox.getState().items).toEqual([])
+    expect(app.chat.thread.getState().quota).toMatchObject({ remaining: FREE_MESSAGE_QUOTA })
+  })
+
+  it('when a step fails it reports the error, and the app starts again and keeps sending', async () => {
+    const storage = new FailingRemovalStorage()
+    const app = await setup(storage)
+    storage.failRemovals = true
+
+    const [error] = await settle(() => app.devControls.resetEverything())
+    storage.failRemovals = false
+    await app.chat.engine.send('after a failed reset')
+    await idle()
+
+    expect(error?.message).toBe('Disk refused the removal')
+    expect(app.chat.thread.getState().messages.at(-1)?.text).toBe('after a failed reset')
   })
 })

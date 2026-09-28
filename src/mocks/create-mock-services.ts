@@ -43,6 +43,7 @@ export function createMockServices({ storage, clock, ids }: MockServicesDeps): M
         await chatServer.reset()
         await billingBackend.reset()
       },
+      clearStoreAccount: () => purchaseStore.clearAccount(),
     },
   }
 }

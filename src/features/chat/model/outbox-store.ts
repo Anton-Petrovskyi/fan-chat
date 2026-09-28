@@ -26,6 +26,11 @@ export type OutboxState = {
   requeueNetworkFailures(): Promise<void>
   discard(clientId: string): Promise<void>
   confirm(clientIds: readonly string[]): Promise<void>
+  /**
+   * "Reset everything": removes the outbox from storage, then empties it. Rejects and keeps the
+   * items when the disk refuses, so nothing is shown as gone that would come back after a restart.
+   */
+  reset(): Promise<void>
 }
 
 export type OutboxStore = StoreApi<OutboxState>
@@ -91,6 +96,11 @@ export function createOutboxStore({ storage, ids, clock }: OutboxStoreDeps): Out
       discard: (clientId) => update({ type: 'discarded', clientId }),
       confirm: (clientIds) =>
         clientIds.length === 0 ? Promise.resolve() : update({ type: 'confirmed', clientIds }),
+      reset: () =>
+        changes.run(async () => {
+          await storage.removeItem(STORAGE_KEYS.clientOutbox)
+          set({ items: [] })
+        }),
     }
   })
 }

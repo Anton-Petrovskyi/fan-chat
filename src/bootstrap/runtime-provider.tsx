@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { ChatRuntimeContext } from '@/features/chat'
+import { DevControlsContext } from '@/features/dev-controls'
 import { PaywallContext, PurchaseFeedback } from '@/features/paywall'
 import { systemClock, systemIdGenerator } from '@/shared/lib'
 import { SqliteKvStorage } from '@/shared/storage'
@@ -38,8 +39,10 @@ export function RuntimeProvider({ children }: RuntimeProviderProps) {
   return (
     <ChatRuntimeContext value={runtime.chat}>
       <PaywallContext value={runtime.paywall}>
-        <PurchaseFeedback />
-        {children}
+        <DevControlsContext value={runtime.devControls}>
+          <PurchaseFeedback />
+          {children}
+        </DevControlsContext>
       </PaywallContext>
     </ChatRuntimeContext>
   )

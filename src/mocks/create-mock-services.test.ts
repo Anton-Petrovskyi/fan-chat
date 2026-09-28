@@ -51,6 +51,17 @@ describe('createMockServices', () => {
     expect(restored).toHaveLength(1)
   })
 
+  it('clearStoreAccount empties the store account without touching access already granted', async () => {
+    const { services, quota, buyAndConfirm } = setup()
+    await buyAndConfirm()
+
+    await services.serverControls.clearStoreAccount()
+
+    const [, restored] = await settle(() => services.purchaseStore.restore())
+    expect(restored).toEqual([])
+    expect(await quota()).toEqual({ kind: 'unlimited' })
+  })
+
   it('writes only server/ keys, leaving the client/ keys to the app', async () => {
     const { storage, services, buyAndConfirm } = setup()
     await services.faults.set({ offline: false })

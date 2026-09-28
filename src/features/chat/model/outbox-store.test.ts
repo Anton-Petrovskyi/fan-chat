@@ -16,6 +16,11 @@ class ControlledStorage extends MemoryStorage {
     await super.setItem(key, value)
   }
 
+  async removeItem(key: string): Promise<void> {
+    if (this.failWrites) throw new Error('Disk full')
+    await super.removeItem(key)
+  }
+
   finishWrites(): void {
     this.pending.splice(0).forEach((finish) => finish())
   }
@@ -107,5 +112,27 @@ describe('outbox store', () => {
     await outbox.getState().markSending(item.clientId)
 
     expect(items().map((entry) => entry.status)).toEqual(['sending'])
+  })
+
+  it('reset empties the outbox on disk first, so a relaunch finds nothing waiting', async () => {
+    const { storage, outbox, items } = setup()
+    await enqueue(outbox, 'one')
+    await enqueue(outbox, 'two')
+
+    await outbox.getState().reset()
+
+    expect(items()).toEqual([])
+    expect(setup(storage).items()).toEqual([])
+  })
+
+  it('reset keeps the messages and rejects when the disk refuses, so none is lost silently', async () => {
+    const storage = new ControlledStorage()
+    const { outbox, items } = setup(storage)
+    const item = await enqueue(outbox, 'Hello')
+    storage.failWrites = true
+
+    await expect(outbox.getState().reset()).rejects.toThrow('Disk full')
+
+    expect(items()).toEqual([item])
   })
 })

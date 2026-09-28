@@ -50,7 +50,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watch",
-    "check": "expo lint && tsc --noEmit && jest"
+    "check": "expo lint && tsc --noEmit && prettier --check . && jest"
   },
   "private": true
 }

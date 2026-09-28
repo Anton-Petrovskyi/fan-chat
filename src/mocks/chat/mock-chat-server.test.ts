@@ -354,4 +354,16 @@ describe('MockChatServer reset', () => {
     expect(resent?.quota).toMatchObject({ remaining: FREE_MESSAGE_QUOTA - 1 })
     expect(await since()).toHaveLength(1)
   })
+
+  it('drops a send still in flight: it fails with NetworkError and the fresh server never stores it', async () => {
+    const { server, since } = setup()
+    const inFlight = tryCatch(() => server.send({ clientId: 'c1', text: 'sent before the reset' }))
+    await jest.advanceTimersByTimeAsync(MOCK_LATENCY_MS / 2)
+
+    await server.reset()
+    await jest.runAllTimersAsync()
+
+    expect((await inFlight)[0]).toBeInstanceOf(NetworkError)
+    expect(await since()).toEqual([])
+  })
 })
