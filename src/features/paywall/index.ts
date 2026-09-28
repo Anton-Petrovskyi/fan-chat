@@ -1,3 +1,5 @@
+export { getAccessBadge } from './lib/purchase-status'
+export type { AccessBadge } from './lib/purchase-status'
 export { PaywallContext } from './model/paywall-context'
 export type { PaywallRuntime } from './model/paywall-context'
 export { PurchaseFlow } from './model/purchase-flow'

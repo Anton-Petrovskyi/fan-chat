@@ -23,12 +23,14 @@ export type ButtonProps = {
   disabled?: boolean
   /** Work in progress: a spinner takes the icon's place, VoiceOver hears "busy", presses are ignored. */
   busy?: boolean
+  /** Drawn like a disabled button but still pressable: something is waiting, a press shows what. */
+  muted?: boolean
   /** Defaults to the visible label. */
   accessibilityLabel?: string
   accessibilityHint?: string
 }
 
-/** `inactive` is disabled or busy: shown with color, never opacity (PressableScale owns opacity). */
+/** `inactive` is disabled, busy or muted: shown with color, never opacity (PressableScale owns opacity). */
 const FOREGROUND = {
   primary: {
     active: { text: 'onAccent', icon: 'textOnAccent' },
@@ -51,6 +53,7 @@ export function Button({
   iconVariant,
   disabled = false,
   busy = false,
+  muted = false,
   accessibilityLabel,
   accessibilityHint,
 }: ButtonProps) {
@@ -58,8 +61,9 @@ export function Button({
   const reducedMotion = useReducedMotion()
   const styles = useStyles()
   const inactive = disabled || busy
-  const foreground = FOREGROUND[variant][inactive ? 'inactive' : 'active']
-  const surface = inactive ? INACTIVE_SURFACE[variant] : variant
+  const looksInactive = inactive || muted
+  const foreground = FOREGROUND[variant][looksInactive ? 'inactive' : 'active']
+  const surface = looksInactive ? INACTIVE_SURFACE[variant] : variant
   return (
     <PressableScale
       accessibilityRole="button"

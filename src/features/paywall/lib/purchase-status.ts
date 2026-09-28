@@ -40,6 +40,19 @@ export function getPurchaseNotice({
   return null
 }
 
+/** What the chat header's access button says: the offer, a payment waiting for the backend, or access. */
+export type AccessBadge = 'subscribe' | 'confirming' | 'active'
+
+/**
+ * Access the backend granted wins: a Restore that could not reach the backend leaves a pending
+ * transaction beside valid access. Otherwise a paid, unconfirmed transaction is not "Subscribe".
+ */
+export function getAccessBadge({ access, flow, pendingTransactionId }: Entitlement): AccessBadge {
+  if (access.kind === 'active') return 'active'
+  if (flow === 'confirming' || pendingTransactionId !== null) return 'confirming'
+  return 'subscribe'
+}
+
 /** Restore is a flow of its own, so it waits until nothing else runs. */
 export function canRestore({ flow }: Entitlement): boolean {
   return flow === 'idle'

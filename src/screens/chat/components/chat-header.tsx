@@ -1,23 +1,26 @@
 import { View } from 'react-native'
 
 import { CREATOR } from '@/entities/creator'
+import type { AccessBadge } from '@/features/paywall'
 import { makeStyles } from '@/shared/theme'
 import { AppText, Avatar, Button, IconButton } from '@/shared/ui'
 
 export type ChatHeaderProps = {
-  hasAccess: boolean
-  /** The access button: the offer when not subscribed, the subscription when subscribed. */
+  access: AccessBadge
+  /** The access button: the offer, the payment waiting for confirmation, or the subscription. */
   onOpenPaywall(): void
   onOpenDevTools(): void
 }
 
 /**
  * The design's two header rows: back, "Chat with" and the menu; then the creator and the access
- * button ("Fan in All Access" when subscribed, "Subscribe" when not). The menu opens the developer
- * tools; the back arrow has nowhere to go in this one-screen demo.
+ * button ("Fan in All Access" when subscribed, "Subscribe" when not, "Confirming access…" muted
+ * while a payment waits for the backend). The menu opens the developer tools; the back arrow has
+ * nowhere to go in this one-screen demo.
  */
-export function ChatHeader({ hasAccess, onOpenPaywall, onOpenDevTools }: ChatHeaderProps) {
+export function ChatHeader({ access, onOpenPaywall, onOpenDevTools }: ChatHeaderProps) {
   const styles = useStyles()
+  const button = ACCESS_BUTTON[access]
   return (
     <View style={styles.header}>
       <View style={styles.row}>
@@ -42,11 +45,12 @@ export function ChatHeader({ hasAccess, onOpenPaywall, onOpenDevTools }: ChatHea
           </View>
         </View>
         <Button
-          label={hasAccess ? copy.subscribed : copy.subscribe}
+          label={button.label}
           icon="star"
           iconVariant="Bold"
           variant="soft"
-          accessibilityHint={hasAccess ? copy.subscribedHint : copy.subscribeHint}
+          muted={access === 'confirming'}
+          accessibilityHint={button.hint}
           onPress={onOpenPaywall}
         />
       </View>
@@ -76,8 +80,13 @@ const copy = {
   back: 'Back',
   title: 'Chat with',
   devTools: 'Developer tools',
-  subscribe: 'Subscribe',
-  subscribeHint: 'Opens the subscription offer',
-  subscribed: 'Fan in All Access',
-  subscribedHint: 'Shows your subscription',
 } as const
+
+const ACCESS_BUTTON: Record<AccessBadge, { label: string; hint: string }> = {
+  subscribe: { label: 'Subscribe', hint: 'Opens the subscription offer' },
+  confirming: {
+    label: 'Confirming access…',
+    hint: 'Your payment went through and waits for confirmation. Shows the details',
+  },
+  active: { label: 'Fan in All Access', hint: 'Shows your subscription' },
+}

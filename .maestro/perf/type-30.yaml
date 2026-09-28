@@ -1,0 +1,95 @@
+# Types "scroll and type run for thirty" (30 characters) on the on-screen keyboard, one key tap per character.
+# Key centers in points for the iPhone 16 Pro English keyboard. No re-tap check: a key tap
+# always lands, and a person does not tap a key twice when the screen barely changes.
+appId: com.homeassignment.fanchat
+---
+- tapOn:
+    point: '80,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '161,719'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '140,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '340,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '360,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '360,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '201,773'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '40,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '281,719'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '120,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '201,773'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '180,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '220,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '380,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '99,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '201,773'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '140,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '260,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '281,719'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '201,773'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '161,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '340,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '140,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '201,773'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '180,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '240,664'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '300,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '140,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '180,613'
+    retryTapIfNoChange: false
+- tapOn:
+    point: '220,613'
+    retryTapIfNoChange: false

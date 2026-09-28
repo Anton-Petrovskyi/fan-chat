@@ -1,0 +1,32 @@
+# A first launch (cleared app data: same seed, same history, nothing sent), then, with
+# PRELOAD=true, "Load 100 older pages" as setup, then the frame probe on and the sheet closed.
+# The preload is outside the measured window.
+appId: com.homeassignment.fanchat
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 5000
+- runFlow: open-sheet-end.yaml
+- runFlow:
+    when:
+      true: ${PRELOAD == 'true'}
+    file: preload.yaml
+# "Measure frames" on: the last row of the sheet, so always at this point.
+- tapOn:
+    point: "120,785"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1000
+- swipe:
+    start: "201,75"
+    end: "201,860"
+    duration: 400
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1500

@@ -2,6 +2,8 @@
 export { DevControlsContext } from './model/dev-controls-context'
 export type { DevControlsRuntime } from './model/dev-controls-context'
 export type { DevStatus } from './model/dev-status'
+export { createHistoryPreload } from './model/history-preload'
+export type { HistoryPreload, LoadOlderPages } from './model/history-preload'
 export { useDevActions } from './model/use-dev-actions'
 export type { DevActions } from './model/use-dev-actions'
 export { useFaultFlags } from './model/use-fault-flags'

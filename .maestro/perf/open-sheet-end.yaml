@@ -1,0 +1,29 @@
+# Opens the developer tools from the header menu, expands the sheet and scrolls it to its end,
+# where the Performance section sits at the same points every time.
+appId: com.homeassignment.fanchat
+---
+- tapOn:
+    point: "368,80"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1500
+- swipe:
+    start: "201,420"
+    end: "201,120"
+    duration: 1000
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1000
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "201,800"
+          end: "201,200"
+          duration: 1500
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1000

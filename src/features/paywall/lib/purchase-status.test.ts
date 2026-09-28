@@ -1,7 +1,7 @@
 import { entitlementMachine, INITIAL_ENTITLEMENT } from '@/entities/entitlement'
 import type { Access, Entitlement, EntitlementEvent } from '@/entities/entitlement'
 
-import { canRestore, getPurchaseButton, getPurchaseNotice } from './purchase-status'
+import { canRestore, getAccessBadge, getPurchaseButton, getPurchaseNotice } from './purchase-status'
 
 const ACTIVE: Access = { kind: 'active', productId: 'all_access_monthly', grantedAt: 1 }
 const PAID: EntitlementEvent[] = [
@@ -54,5 +54,23 @@ describe('canRestore', () => {
   it('only while no other flow runs', () => {
     expect(canRestore(after())).toBe(true)
     expect(canRestore(after(...PAID))).toBe(false)
+  })
+})
+
+describe('getAccessBadge', () => {
+  it.each([
+    ['no access', after(), 'subscribe'],
+    ['purchasing, nothing paid yet', after(PAID[0]), 'subscribe'],
+    ['store paid, backend confirming', after(...PAID), 'confirming'],
+    ['pending right after launch', RELAUNCHED_PENDING, 'confirming'],
+    ['backend unreachable, transaction pending', after(...PAID, UNREACHABLE), 'confirming'],
+    ['confirmed', after(...PAID, CONFIRMED), 'active'],
+    [
+      'active, then a restore the backend could not confirm',
+      after(...PAID, CONFIRMED, { type: 'restoreStarted' }, { ...UNREACHABLE, transactionId: 'tx-2' }),
+      'active',
+    ],
+  ] as const)('%s → %s', (_, entitlement, expected) => {
+    expect(getAccessBadge(entitlement)).toBe(expected)
   })
 })

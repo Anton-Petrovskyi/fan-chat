@@ -1,0 +1,22 @@
+# "Load 100 older pages" and a fixed 60 s wait: it took about 45 s on the iPhone 16 Pro
+# simulator. The status screenshot at the end of the run shows "History preload: 100 of 100
+# pages" when it finished. Then back to the sheet's end, which the outcome line has moved.
+appId: com.homeassignment.fanchat
+---
+- tapOn:
+    point: "340,697"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 60000
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "201,800"
+          end: "201,200"
+          duration: 1500
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1000

@@ -70,6 +70,40 @@ describe('pagination', () => {
     expect(fetchPage).toHaveBeenCalledTimes(1)
   })
 
+  it('loads several older pages one after another and reports each', async () => {
+    const { pagination, fetchPage, state } = await setup()
+    const onPage = jest.fn()
+
+    const loading = pagination.loadOlderPages(3, onPage)
+    await jest.runAllTimersAsync()
+
+    expect(await loading).toBe(3)
+    expect(onPage.mock.calls).toEqual([[1], [2], [3]])
+    expect(fetchPage).toHaveBeenCalledTimes(3)
+    expect(seqsOf(state().messages)).toEqual(range(HISTORY_SIZE - 4 * PAGE_SIZE + 1, HISTORY_SIZE))
+  })
+
+  it('stops loading pages at the start of the history', async () => {
+    const { pagination, fetchPage, state } = await setup()
+    fetchPage.mockResolvedValueOnce([])
+
+    const loaded = await pagination.loadOlderPages(5)
+
+    expect(loaded).toBe(0)
+    expect(state().hasMoreOlder).toBe(false)
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops loading pages when a page does not arrive', async () => {
+    const { pagination, fetchPage } = await setup()
+    fetchPage.mockRejectedValueOnce(new Error('Network request failed'))
+
+    const loaded = await pagination.loadOlderPages(5)
+
+    expect(loaded).toBe(0)
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+
   it('does not try while offline, and a failed request leaves the list as it was', async () => {
     const { pagination, connection, fetchPage, state } = await setup()
     const before = state().messages

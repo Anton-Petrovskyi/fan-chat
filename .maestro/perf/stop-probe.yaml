@@ -1,0 +1,32 @@
+# Switches the frame probe off and screenshots its report, then the status block at the top of the
+# sheet ("Messages loaded", "History preload"). Both after the probe stopped.
+appId: com.homeassignment.fanchat
+---
+- runFlow: open-sheet-end.yaml
+- tapOn:
+    point: "120,785"
+# The report appears under the switch, below the fold: back to the end.
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: '201,800'
+          end: '201,200'
+          duration: 1500
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1000
+- takeScreenshot: ${output.screenshot}
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "201,200"
+          end: "201,800"
+          duration: 1500
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: 1000
+- takeScreenshot: ${output.screenshot + '-status'}

@@ -1,7 +1,7 @@
 import { ALL_ACCESS_PRODUCT } from '@/mocks'
 import { settle } from '@/mocks/test-utils'
 import { DEFAULT_FAULT_FLAGS } from '@/shared/api'
-import { FREE_MESSAGE_QUOTA, HISTORY_SIZE, MOCK_LATENCY_MS } from '@/shared/config'
+import { FREE_MESSAGE_QUOTA, HISTORY_SIZE, MOCK_LATENCY_MS, PAGE_SIZE } from '@/shared/config'
 import { CounterIdGenerator, systemClock } from '@/shared/lib'
 import { MemoryStorage, STORAGE_KEYS } from '@/shared/storage'
 
@@ -63,6 +63,17 @@ afterEach(() => {
 })
 
 describe('createAppRuntime', () => {
+  it('"Load 100 older pages" pages the chat back through its history, for the performance runs', async () => {
+    const { chat, devControls } = await setup()
+
+    const [error, pages] = await settle(() => devControls.historyPreload.run(3))
+
+    expect(error).toBeNull()
+    expect(pages).toBe(3)
+    expect(chat.thread.getState().messages).toHaveLength(4 * PAGE_SIZE)
+    expect(devControls.historyPreload.store.getState()).toEqual({ status: 'done', pages: 3, target: 3 })
+  })
+
   it('tells the engine when the simulated network goes off and on: messages wait, then go out', async () => {
     const { services, chat } = await setup()
 

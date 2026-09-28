@@ -11,6 +11,8 @@ export type DevStatus = {
   waiting: number
   failed: number
   lastSeq: number
+  /** Confirmed messages the client holds; tells how far a scroll has paged back. */
+  loaded: number
   quota: MessageQuota | null
   access: Access['kind']
   flow: EntitlementFlow

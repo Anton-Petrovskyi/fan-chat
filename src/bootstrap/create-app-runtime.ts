@@ -2,6 +2,7 @@ import { createEntitlementStore } from '@/entities/entitlement'
 import type { EntitlementStore } from '@/entities/entitlement'
 import { createChatRuntime, legacyPerAttemptIdPolicy, stableClientIdPolicy } from '@/features/chat'
 import type { ChatRuntime, ClientIdPolicy } from '@/features/chat'
+import { createHistoryPreload } from '@/features/dev-controls'
 import type { DevControlsRuntime } from '@/features/dev-controls'
 import { PurchaseFlow } from '@/features/paywall'
 import type { PaywallRuntime } from '@/features/paywall'
@@ -9,7 +10,7 @@ import { createMockServices } from '@/mocks'
 import type { MockServices } from '@/mocks'
 import { DEFAULT_FAULT_FLAGS } from '@/shared/api'
 import type { FaultFlags } from '@/shared/api'
-import { tryCatch } from '@/shared/lib'
+import { frameProbe, tryCatch } from '@/shared/lib'
 import type { Clock, IdGenerator } from '@/shared/lib'
 import type { KeyValueStorage } from '@/shared/storage'
 
@@ -63,6 +64,8 @@ export function createAppRuntime({ storage, clock, ids }: AppRuntimeDeps): AppRu
       faults,
       serverControls: services.serverControls,
       resetEverything: () => resetEverything(core),
+      frameProbe,
+      historyPreload: createHistoryPreload((count, onPage) => chat.pagination.loadOlderPages(count, onPage)),
     },
   }
 }

@@ -17,12 +17,12 @@ import { makeStyles, useTheme } from '@/shared/theme'
  */
 export function DevToolsScreen() {
   const online = useConnectivity()
-  const { waiting, failed, lastSeq } = useSyncStatus()
+  const { waiting, failed, lastSeq, loaded } = useSyncStatus()
   const { quota } = useSendMessage()
   const access = useEntitlement(selectAccessKind)
   const flow = useEntitlement(selectFlow)
   const pendingTransactionId = useEntitlement(selectPendingTransactionId)
-  const status = { online, waiting, failed, lastSeq, quota, access, flow, pendingTransactionId }
+  const status = { online, waiting, failed, lastSeq, loaded, quota, access, flow, pendingTransactionId }
   const { spacing } = useTheme()
   const insets = useSafeAreaInsets()
   const styles = useStyles()

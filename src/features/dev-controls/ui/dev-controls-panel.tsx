@@ -5,6 +5,7 @@ import { makeStyles } from '@/shared/theme'
 import { AppText, IconButton, Pill } from '@/shared/ui'
 
 import { NetworkControls } from './network-controls'
+import { PerformanceControls } from './performance-controls'
 import { PurchaseControls } from './purchase-controls'
 import { ResetControls } from './reset-controls'
 import { StatusBlock } from './status-block'
@@ -16,7 +17,8 @@ export type DevControlsPanelProps = {
 }
 
 /**
- * The developer tools sheet's content: live status on top, then every failure switch, then reset.
+ * The developer tools sheet's content: live status on top, then every failure switch, reset, and
+ * the performance setup and probe.
  * It does not scroll by itself; the screen puts it in the sheet's scroll view.
  */
 export function DevControlsPanel({ status, onClose }: DevControlsPanelProps) {
@@ -42,6 +44,8 @@ export function DevControlsPanel({ status, onClose }: DevControlsPanelProps) {
       <NetworkControls />
       <PurchaseControls />
       <ResetControls />
+      {/* Last on purpose: scrolled to the end, "Measure frames" is always at the same point for the perf flows. */}
+      <PerformanceControls />
     </View>
   )
 }

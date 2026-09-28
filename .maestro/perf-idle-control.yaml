@@ -1,0 +1,14 @@
+# Negative control for perf-scroll-and-type: the same first launch, [preload], probe and sheet,
+# then no interaction for IDLE_MS (set it to the measured sequence's length). Release build only.
+#   .maestro/perf/run.sh first-page-control idle-control 60000
+#   PRELOAD=true .maestro/perf/run.sh preloaded-control idle-control 60000
+appId: com.homeassignment.fanchat
+name: perf-idle-control
+---
+- evalScript: ${output.screenshot = 'perf-' + RUN}
+- runFlow: perf/start-probe.yaml
+- runFlow:
+    file: perf/pause.yaml
+    env:
+      MS: ${IDLE_MS}
+- runFlow: perf/stop-probe.yaml

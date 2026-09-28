@@ -3,6 +3,8 @@ import { View } from 'react-native'
 import type { EntitlementFlow } from '@/entities/entitlement'
 import type { MessageQuota } from '@/entities/message'
 import type { DevStatus } from '@/features/dev-controls/model/dev-status'
+import type { HistoryPreloadState } from '@/features/dev-controls/model/history-preload'
+import { useHistoryPreload } from '@/features/dev-controls/model/use-history-preload'
 import { makeStyles } from '@/shared/theme'
 import { AppText } from '@/shared/ui'
 
@@ -12,12 +14,15 @@ export type StatusBlockProps = {
 
 /** What the app holds right now, read-only. It follows every switch live, so a scenario can be checked here. */
 export function StatusBlock({ status }: StatusBlockProps) {
+  const preload = useHistoryPreload()
   const styles = useStyles()
   const cells = [
     [copy.network, status.online ? copy.online : copy.offline],
     [copy.waiting, String(status.waiting)],
     [copy.failed, String(status.failed)],
     [copy.lastSeq, status.lastSeq === 0 ? copy.notLoaded : String(status.lastSeq)],
+    [copy.loaded, String(status.loaded)],
+    [copy.preload, copy.preloadValue(preload)],
     [copy.quota, copy.quotaValue(status.quota)],
     [copy.access, status.access === 'active' ? copy.active : copy.none],
     [copy.flow, copy.flows[status.flow]],
@@ -68,6 +73,12 @@ const copy = {
   failed: 'Failed',
   lastSeq: 'Synced up to seq',
   notLoaded: 'Nothing yet',
+  loaded: 'Messages loaded',
+  preload: 'History preload',
+  preloadValue: ({ status, pages, target }: HistoryPreloadState) => {
+    if (status === 'idle') return 'Not run'
+    return `${pages} of ${target} pages${status === 'loading' ? '…' : ''}`
+  },
   quota: 'Messages left',
   quotaValue: (quota: MessageQuota | null) => {
     if (quota === null) return 'Not known yet'

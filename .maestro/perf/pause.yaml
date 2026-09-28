@@ -1,0 +1,5 @@
+# A fixed pause of MS milliseconds. Maestro 1.33 has no sleep, and nothing can be waited for by
+# text on the Release build (see perf-scroll-and-type.yaml), so this spins in Maestro's own JS.
+appId: com.homeassignment.fanchat
+---
+- evalScript: ${(function () { var until = Date.now() + Number(MS); while (Date.now() < until) {} })()}

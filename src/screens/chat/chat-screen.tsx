@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 
 import type { Entitlement } from '@/entities/entitlement'
 import { ChatFeedback, Composer, MessageList, OfflineBanner } from '@/features/chat'
-import { useEntitlement } from '@/features/paywall'
+import { getAccessBadge, useEntitlement } from '@/features/paywall'
 import { makeStyles } from '@/shared/theme'
 import { Screen } from '@/shared/ui'
 
@@ -16,10 +16,11 @@ import { ChatHeader } from './components/chat-header'
  */
 export function ChatScreen() {
   const hasAccess = useEntitlement(selectHasAccess)
+  const accessBadge = useEntitlement(getAccessBadge)
   const styles = useStyles()
   return (
     <Screen edges={TOP_EDGE}>
-      <ChatHeader hasAccess={hasAccess} onOpenPaywall={openPaywall} onOpenDevTools={openDevTools} />
+      <ChatHeader access={accessBadge} onOpenPaywall={openPaywall} onOpenDevTools={openDevTools} />
       <View style={styles.body}>
         <MessageList onSubscribe={openPaywall} />
         <OfflineBanner />

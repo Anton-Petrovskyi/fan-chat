@@ -4,11 +4,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 
 import { DevControlsContext } from '@/features/dev-controls/model/dev-controls-context'
 import type { DevStatus } from '@/features/dev-controls/model/dev-status'
+import { createHistoryPreload } from '@/features/dev-controls/model/history-preload'
 import { ALL_ACCESS_PRODUCT, createMockServices } from '@/mocks'
 import { settle } from '@/mocks/test-utils'
 import { DEFAULT_FAULT_FLAGS } from '@/shared/api'
 import { HISTORY_SIZE, PAGE_SIZE } from '@/shared/config'
-import { CounterIdGenerator, systemClock } from '@/shared/lib'
+import { CounterIdGenerator, createFrameProbe, systemClock } from '@/shared/lib'
+import type { FrameLoop } from '@/shared/lib'
 import { MemoryStorage } from '@/shared/storage'
 
 import { DevControlsPanel } from './dev-controls-panel'
@@ -18,11 +20,27 @@ const FIRST_LAUNCH: DevStatus = {
   waiting: 0,
   failed: 0,
   lastSeq: 0,
+  loaded: 0,
   quota: null,
   access: 'none',
   flow: 'idle',
   pendingTransactionId: null,
 }
+
+/** A thread that drew two frames 48 ms apart while the probe ran. */
+const stalledThread = (): FrameLoop => ({
+  start: () => {},
+  stop: () => ({
+    firstTimestamp: 0,
+    lastTimestamp: 48,
+    frames: 1,
+    longFrames: 1,
+    worstFrameMs: 48,
+    windowStart: 0,
+    windowFrames: 1,
+    minWindowFps: null,
+  }),
+})
 
 /** Real fault switches and mock server; the reset itself is tested in bootstrap, so it is a stub here. */
 async function setup({ status = FIRST_LAUNCH, resetEverything = jest.fn(() => Promise.resolve()) } = {}) {
@@ -32,11 +50,18 @@ async function setup({ status = FIRST_LAUNCH, resetEverything = jest.fn(() => Pr
     ids: new CounterIdGenerator('tx'),
   })
   const { faults, serverControls } = services
+  const frameProbe = createFrameProbe({ js: stalledThread(), ui: stalledThread() })
+  // A history with 60 older pages: the preload stops there, short of its 100.
+  const historyPreload = createHistoryPreload(async (count, onPage) => {
+    const pages = Math.min(count, 60)
+    for (let page = 1; page <= pages; page += 1) onPage(page)
+    return pages
+  })
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
   // React Native's jest setup already mocks it, so earlier tests' calls are still on it.
   const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear()
   await render(
-    <DevControlsContext value={{ faults, serverControls, resetEverything }}>
+    <DevControlsContext value={{ faults, serverControls, resetEverything, frameProbe, historyPreload }}>
       <DevControlsPanel status={status} onClose={jest.fn()} />
     </DevControlsContext>
   )
@@ -104,6 +129,31 @@ describe('DevControlsPanel', () => {
 
     expect(faults.get()).toEqual({ ...DEFAULT_FAULT_FLAGS, ...written })
     expect(choiceNamed(name)).toBeChecked()
+  })
+
+  it('"Measure frames" runs the probe until switched off, then shows both threads', async () => {
+    await setup()
+
+    await fireEvent.press(switchNamed('Measure frames'))
+    const whileRunning = screen.queryByLabelText(/^JS thread/)
+    await fireEvent.press(switchNamed('Measure frames'))
+
+    expect(whileRunning).toBeNull()
+    expect(switchNamed('Measure frames')).not.toBeChecked()
+    expect(screen.getByLabelText(/^JS thread: 1 over 32 ms · worst 48 ms/)).toBeVisible()
+    expect(screen.getByLabelText(/^UI thread: 1 over 32 ms/)).toBeVisible()
+  })
+
+  it('"Load 100 older pages" shows its progress in the status block and says when it is done', async () => {
+    const { announced } = await setup()
+    const before = screen.getByLabelText('History preload: Not run')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Load 100 older pages' }))
+
+    expect(before).toBeTruthy()
+    expect(screen.getByLabelText('History preload: 60 of 100 pages')).toBeVisible()
+    expect(screen.getByText('Older pages loaded.')).toBeVisible()
+    expect(announced()).toContain('Older pages loaded.')
   })
 
   it('one-shot switches show off by themselves once the server has used them', async () => {
@@ -181,6 +231,7 @@ describe('DevControlsPanel', () => {
         waiting: 3,
         failed: 1,
         lastSeq: 50_004,
+        loaded: 504,
         quota: { kind: 'limited', limit: 5, remaining: 2 },
         access: 'active',
         flow: 'confirming',
@@ -193,6 +244,7 @@ describe('DevControlsPanel', () => {
       'Waiting to send: 3',
       'Failed: 1',
       'Synced up to seq: 50004',
+      'Messages loaded: 504',
       'Messages left: 2 of 5',
       'Paid access: Active',
       'Purchase flow: Confirming',

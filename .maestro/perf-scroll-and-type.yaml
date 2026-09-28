@@ -1,0 +1,57 @@
+# The measured scroll-and-type sequence (Chunk 6), for the Release build on the iPhone 16 Pro
+# simulator (iOS 18.6):
+#   bunx expo run:ios --configuration Release --device "iPhone 16 Pro"
+#   .maestro/perf/run.sh first-page-1                   (the first page of history)
+#   PRELOAD=true .maestro/perf/run.sh preloaded-1       (after "Load 100 older pages", ~5,050)
+# First launch, [preload], probe on, 20 fixed swipes up through the history, type 30 characters
+# on the keys, send, scroll to the bottom, probe off; the report is in the screenshots.
+#
+# Coordinates, not labels: Maestro 1.33.1 sees only SpringBoard's tree for this Release build
+# (built with Xcode 27) on the iOS 18.6 simulator, while taps and swipes reach the app, and its
+# inputText crashes the driver there. Points are for the 402 x 874 pt iPhone 16 Pro screen.
+appId: com.homeassignment.fanchat
+name: perf-scroll-and-type
+---
+- evalScript: ${output.screenshot = 'perf-' + RUN}
+- runFlow: perf/start-probe.yaml
+# Each swipe flings; the next one starts once the list settles, or after 1.5 s at most.
+- repeat:
+    times: 20
+    commands:
+      - swipe:
+          start: '201,262'
+          end: '201,699'
+          duration: 300
+          waitToSettleTimeoutMs: 1500
+- runFlow:
+    file: perf/pause.yaml
+    env:
+      MS: 2000
+# The message field, then Send, which sits above the keyboard once it is open.
+- tapOn:
+    point: '150,794'
+- runFlow:
+    file: perf/pause.yaml
+    env:
+      MS: 1000
+# Key taps, not inputText: inputText needs the focused element, which Maestro cannot see here.
+- runFlow: perf/type-30.yaml
+- tapOn:
+    point: '367,481'
+# The mock answers after 500 ms; the list scrolls to the new message by itself.
+- runFlow:
+    file: perf/pause.yaml
+    env:
+      MS: 3000
+- repeat:
+    times: 3
+    commands:
+      - swipe:
+          start: '201,400'
+          end: '201,180'
+          duration: 300
+- runFlow:
+    file: perf/pause.yaml
+    env:
+      MS: 2000
+- runFlow: perf/stop-probe.yaml

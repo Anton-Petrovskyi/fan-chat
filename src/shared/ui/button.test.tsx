@@ -34,4 +34,15 @@ describe('Button', () => {
     expect(button).toBeDisabled()
     expect(onPress).not.toHaveBeenCalled()
   })
+
+  it('when muted still presses and is not announced as disabled', async () => {
+    const onPress = jest.fn()
+    await render(<Button label="Confirming access…" onPress={onPress} muted />)
+
+    const button = screen.getByRole('button', { name: 'Confirming access…' })
+    await fireEvent.press(button)
+
+    expect(button).toBeEnabled()
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
 })
