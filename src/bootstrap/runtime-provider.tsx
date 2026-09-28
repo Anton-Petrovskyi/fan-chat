@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { ChatRuntimeContext } from '@/features/chat'
+import { PaywallContext, PurchaseFeedback } from '@/features/paywall'
 import { systemClock, systemIdGenerator } from '@/shared/lib'
 import { SqliteKvStorage } from '@/shared/storage'
 
-import { createAppRuntime } from './create-app-runtime'
+import { createAppRuntime, startAppRuntime } from './create-app-runtime'
 import type { AppRuntime } from './create-app-runtime'
 
 let appRuntime: AppRuntime | null = null
@@ -24,14 +25,22 @@ export type RuntimeProviderProps = {
   children: ReactNode
 }
 
-/** Gives each feature its part of the runtime and runs the chat sync engine while mounted. */
+/**
+ * Gives each feature its part of the runtime and runs it while mounted. Purchase feedback (haptics,
+ * VoiceOver) is mounted here, not in the paywall sheet: a delayed confirmation may land after the
+ * sheet is closed.
+ */
 export function RuntimeProvider({ children }: RuntimeProviderProps) {
   const runtime = getAppRuntime()
 
-  useEffect(() => {
-    runtime.chat.engine.start()
-    return () => runtime.chat.engine.stop()
-  }, [runtime])
+  useEffect(() => startAppRuntime(runtime), [runtime])
 
-  return <ChatRuntimeContext value={runtime.chat}>{children}</ChatRuntimeContext>
+  return (
+    <ChatRuntimeContext value={runtime.chat}>
+      <PaywallContext value={runtime.paywall}>
+        <PurchaseFeedback />
+        {children}
+      </PaywallContext>
+    </ChatRuntimeContext>
+  )
 }

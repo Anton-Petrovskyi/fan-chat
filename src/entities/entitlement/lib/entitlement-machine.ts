@@ -17,6 +17,12 @@ export type EntitlementEvent =
   | { type: 'backendUnreachable'; transactionId: string; message: string }
   | { type: 'restoreStarted' }
   | { type: 'restoreFinished' }
+  /**
+   * The backend's current access (launch, reconnect). `expected` is what the cache held when the
+   * backend was asked: if a confirmation or a reset changed the cache since, this answer is older
+   * than the cache and is dropped.
+   */
+  | { type: 'accessSynced'; access: Access; expected: Access }
   | { type: 'reset' }
 
 export const INITIAL_ENTITLEMENT: Entitlement = {
@@ -29,7 +35,8 @@ export const INITIAL_ENTITLEMENT: Entitlement = {
 
 /**
  * Pure reducer for paid access.
- * - Access changes only on `backendConfirmed`. Store results and failures never touch it.
+ * - Access changes only on what the backend says (`backendConfirmed`, `accessSynced`). Store
+ *   results and failures never touch it.
  * - An event outside its flow, or about a transaction already processed, is ignored and returns
  *   the same state object, so a repeat causes no write and no re-render.
  * - One flow at a time, started only from `idle`. No new purchase while a paid transaction still
@@ -62,6 +69,8 @@ export function entitlementMachine(state: Entitlement, event: EntitlementEvent):
       return state.flow === 'idle' ? { ...state, flow: 'restoring', lastError: null } : state
     case 'restoreFinished':
       return finishRestore(state)
+    case 'accessSynced':
+      return syncAccess(state, event.access, event.expected)
     case 'reset':
       return INITIAL_ENTITLEMENT
     default:
@@ -110,6 +119,21 @@ function finishRestore(state: Entitlement): Entitlement {
       ? { code: 'nothing-to-restore', message: 'No restored transaction granted access' }
       : null
   return { ...state, flow: 'idle', lastError: state.lastError ?? nothingRestored }
+}
+
+/**
+ * The backend owns access; the client only caches it. This is how expiry, a refund or a change made
+ * elsewhere reaches the app. Only between flows, and only over the cache the backend was asked about.
+ */
+function syncAccess(state: Entitlement, access: Access, expected: Access): Entitlement {
+  if (state.flow !== 'idle') return state
+  if (!isSameAccess(state.access, expected) || isSameAccess(state.access, access)) return state
+  return { ...state, access }
+}
+
+function isSameAccess(a: Access, b: Access): boolean {
+  if (a.kind === 'none' || b.kind === 'none') return a.kind === b.kind
+  return a.productId === b.productId && a.grantedAt === b.grantedAt
 }
 
 /** Confirming handles only the pending transaction; restoring handles any not yet processed. */

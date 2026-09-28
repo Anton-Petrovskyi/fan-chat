@@ -171,6 +171,51 @@ describe('entitlementMachine', () => {
     })
   })
 
+  describe('accessSynced', () => {
+    const NONE: Access = { kind: 'none' }
+    const synced = (access: Access, expected: Access): EntitlementEvent => ({
+      type: 'accessSynced',
+      access,
+      expected,
+    })
+
+    it('replaces the cached access with what the backend says: a downgrade when it says none', () => {
+      const downgraded = entitlementMachine(subscribed, synced(NONE, ACTIVE))
+
+      expect(downgraded).toEqual({ ...subscribed, access: NONE })
+    })
+
+    it('grants access the backend granted elsewhere, keeping a pending transaction for its own confirmation', () => {
+      const waiting = run(INITIAL_ENTITLEMENT, ...paid('tx-1'), {
+        type: 'backendUnreachable',
+        transactionId: 'tx-1',
+        message: 'offline',
+      })
+
+      expect(entitlementMachine(waiting, synced(ACTIVE, NONE))).toMatchObject({
+        access: ACTIVE,
+        pendingTransactionId: 'tx-1',
+        processedTransactionIds: [],
+      })
+    })
+
+    it('is ignored during a flow', () => {
+      const purchasing = entitlementMachine(subscribed, { type: 'purchaseStarted' })
+      const restoring = entitlementMachine(subscribed, { type: 'restoreStarted' })
+
+      expect(entitlementMachine(purchasing, synced(NONE, ACTIVE))).toBe(purchasing)
+      expect(entitlementMachine(restoring, synced(NONE, ACTIVE))).toBe(restoring)
+    })
+
+    it('drops an answer older than the cache: a confirmation landed after the backend was asked', () => {
+      expect(entitlementMachine(subscribed, synced(NONE, NONE))).toBe(subscribed)
+    })
+
+    it('returns the same state when the backend agrees with the cache', () => {
+      expect(entitlementMachine(subscribed, synced({ ...ACTIVE }, ACTIVE))).toBe(subscribed)
+    })
+  })
+
   it('reset clears access, pending and processed transactions', () => {
     const pending = run(subscribed, ...paid('tx-2'))
 

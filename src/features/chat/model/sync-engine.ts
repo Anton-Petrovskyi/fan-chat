@@ -1,4 +1,4 @@
-import type { OutgoingMessage, ServerMessage } from '@/entities/message'
+import type { OutgoingMessage, SendError, ServerMessage } from '@/entities/message'
 import type { ClientIdPolicy } from '@/features/chat/lib/client-id-policy'
 import { hasGapAbove } from '@/features/chat/lib/contiguous-seq'
 import { nextToSend } from '@/features/chat/lib/outbox-reducer'
@@ -75,6 +75,19 @@ export class SyncEngine {
 
   async retry(clientId: string): Promise<void> {
     await this.deps.outbox.getState().retry(clientId)
+    await this.flush()
+  }
+
+  /**
+   * Queues again every failed message with this error code, in their order, then sends. Bootstrap
+   * calls it with `PAYMENT_REQUIRED` once access is active: the reason those failed is gone.
+   */
+  async retryFailedWith(code: SendError['code']): Promise<void> {
+    const { outbox } = this.deps
+    const failed = outbox
+      .getState()
+      .items.filter((item) => item.status === 'failed' && item.error.code === code)
+    for (const item of failed) await outbox.getState().retry(item.clientId)
     await this.flush()
   }
 

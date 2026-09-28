@@ -1,32 +1,26 @@
 import { View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { makeStyles } from '@/shared/theme'
-import { AppText, Pill, Screen } from '@/shared/ui'
+import { router } from 'expo-router'
 
-/** Placeholder until Chunk 4. Presented as a form sheet. */
+import { PaywallPanel } from '@/features/paywall'
+import { makeStyles, useTheme } from '@/shared/theme'
+
+/**
+ * The paywall form sheet. It sizes to its content (`fitToContents`), so the root has no `flex: 1`;
+ * the bottom inset keeps the last button above the home indicator.
+ */
 export function PaywallScreen() {
+  const { spacing } = useTheme()
+  const insets = useSafeAreaInsets()
   const styles = useStyles()
   return (
-    <Screen edges={BOTTOM_EDGE}>
-      <View style={styles.content}>
-        <Pill label={copy.badge} icon="info-circle" />
-        <AppText variant="title" tone="foreground" accessibilityRole="header">
-          {copy.title}
-        </AppText>
-        <AppText tone="muted">{copy.body}</AppText>
-      </View>
-    </Screen>
+    <View style={[styles.root, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+      <PaywallPanel onClose={() => router.back()} />
+    </View>
   )
 }
 
-const BOTTOM_EDGE = ['bottom'] as const
-
 const useStyles = makeStyles((t) => ({
-  content: { gap: t.spacing.md, padding: t.spacing.xxl },
+  root: { backgroundColor: t.colors.bg },
 }))
-
-const copy = {
-  badge: 'Simulated billing',
-  title: 'All Access',
-  body: 'Subscription options will appear here.',
-} as const

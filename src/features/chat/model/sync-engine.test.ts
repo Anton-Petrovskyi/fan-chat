@@ -4,7 +4,7 @@ import type { ThreadMessage } from '@/entities/message'
 import { legacyPerAttemptIdPolicy, stableClientIdPolicy } from '@/features/chat/lib/client-id-policy'
 import type { ClientIdPolicy } from '@/features/chat/lib/client-id-policy'
 import { buildThreadItems } from '@/features/chat/lib/thread-items'
-import { createMockServices } from '@/mocks'
+import { ALL_ACCESS_PRODUCT, createMockServices } from '@/mocks'
 import { settle } from '@/mocks/test-utils'
 import type { ChatApi } from '@/shared/api'
 import { FREE_MESSAGE_QUOTA, HISTORY_SIZE, PAGE_SIZE } from '@/shared/config'
@@ -354,6 +354,22 @@ describe('SyncEngine: failures and order', () => {
     expect(app.chat.outbox.getState().items).toMatchObject([
       { text: `#${FREE_MESSAGE_QUOTA + 1}`, status: 'failed', error: { code: 'PAYMENT_REQUIRED' } },
     ])
+  })
+
+  it('retryFailedWith(PAYMENT_REQUIRED) sends the messages refused for quota once access is active, and only those', async () => {
+    const app = await launch()
+    await app.services.faults.set({ failNextSend: 'non-recoverable' })
+    await app.send('refused')
+    for (let index = 1; index <= FREE_MESSAGE_QUOTA + 1; index += 1) await app.send(`#${index}`)
+    await idle()
+    const [, transaction] = await settle(() => app.services.purchaseStore.purchase(ALL_ACCESS_PRODUCT.id))
+    await settle(() => app.services.billingBackend.confirmPurchase(transaction?.transactionId ?? ''))
+
+    await settle(() => app.chat.engine.retryFailedWith('PAYMENT_REQUIRED'))
+
+    const sent = range(1, FREE_MESSAGE_QUOTA + 1).map((index) => `#${index} · sent`)
+    expect(recent(app.chat)).toEqual([...sent, 'refused · failed'])
+    expect(app.chat.thread.getState().quota).toEqual({ kind: 'unlimited' })
   })
 
   describe('with three queued offline and the first refused on reconnect', () => {

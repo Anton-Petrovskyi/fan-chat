@@ -17,3 +17,9 @@ export const sheetOptions: NativeStackNavigationOptions = {
   sheetCornerRadius: theme.radius.sheet,
   contentStyle: { backgroundColor: theme.colors.bg },
 }
+
+/** The paywall sheet is exactly as tall as its content, so the offer never hides below the fold. */
+export const paywallSheetOptions: NativeStackNavigationOptions = {
+  ...sheetOptions,
+  sheetAllowedDetents: 'fitToContents',
+}

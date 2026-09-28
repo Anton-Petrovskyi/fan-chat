@@ -1,6 +1,7 @@
 import { createEntitlementStore } from '@/entities/entitlement'
 import { ALL_ACCESS_PRODUCT, createMockServices } from '@/mocks'
 import { settle } from '@/mocks/test-utils'
+import type { BillingBackend } from '@/shared/api'
 import { CONFIRMATION_DELAY_MS, MOCK_LATENCY_MS } from '@/shared/config'
 import { CounterIdGenerator, systemClock } from '@/shared/lib'
 import { MemoryStorage, STORAGE_KEYS } from '@/shared/storage'
@@ -13,12 +14,13 @@ const ACTIVE = { kind: 'active', productId: PRODUCT_ID }
 
 /** Calling it again with the same storage and ids is an app restart. */
 function setup(storage = new MemoryStorage(), ids = new CounterIdGenerator('tx')) {
-  const { purchaseStore, billingBackend, faults } = createMockServices({ storage, clock: systemClock, ids })
+  const services = createMockServices({ storage, clock: systemClock, ids })
+  const { purchaseStore, billingBackend, faults } = services
   const entitlement = createEntitlementStore({ storage })
   const flow = new PurchaseFlow({ purchaseStore, billingBackend, entitlement })
   const state = () => entitlement.getState()
   const storeTransactions = async () => (await settle(() => purchaseStore.restore()))[1]
-  return { storage, faults, purchaseStore, entitlement, flow, state, storeTransactions }
+  return { storage, services, faults, purchaseStore, entitlement, flow, state, storeTransactions }
 }
 
 beforeEach(() => {
@@ -206,6 +208,60 @@ describe('PurchaseFlow', () => {
 
     await settle(() => flow.restore())
     expect(state()).toMatchObject({ access: ACTIVE, processedTransactionIds: ['tx-1'] })
+  })
+
+  describe('syncAccess', () => {
+    it('the backend is the source of truth: access it no longer has is removed from the cache', async () => {
+      const { services, flow, state } = setup()
+      await settle(() => flow.purchase(PRODUCT_ID))
+      expect(state().access).toMatchObject(ACTIVE)
+
+      // Stands in for expiry or a refund: the server no longer grants access.
+      await settle(() => services.serverControls.reset())
+      await settle(() => flow.syncAccess())
+
+      expect(state()).toMatchObject({ flow: 'idle', access: NO_ACCESS, processedTransactionIds: ['tx-1'] })
+    })
+
+    it('access granted outside this app reaches the cache', async () => {
+      const { services, flow, state } = setup()
+      const [, transaction] = await settle(() => services.purchaseStore.purchase(PRODUCT_ID))
+      await settle(() => services.billingBackend.confirmPurchase(transaction?.transactionId ?? ''))
+
+      await settle(() => flow.syncAccess())
+
+      expect(state().access).toMatchObject(ACTIVE)
+    })
+
+    it('keeps the cached access when the backend is unreachable', async () => {
+      const { faults, flow, state } = setup()
+      await settle(() => flow.purchase(PRODUCT_ID))
+      const { access } = state()
+
+      await faults.set({ offline: true })
+      await settle(() => flow.syncAccess())
+
+      expect(state().access).toBe(access)
+    })
+
+    it('a purchase confirmed while a sync is out is not undone by the older answer', async () => {
+      const { services, purchaseStore, entitlement, state } = setup()
+      const { billingBackend } = services
+      // Reads access at once (none), answers long after the purchase below is confirmed.
+      const slowBackend: BillingBackend = {
+        confirmPurchase: (transactionId) => billingBackend.confirmPurchase(transactionId),
+        getAccess: async () => {
+          const access = await billingBackend.getAccess()
+          await systemClock.sleep(MOCK_LATENCY_MS * 10)
+          return access
+        },
+      }
+      const flow = new PurchaseFlow({ purchaseStore, billingBackend: slowBackend, entitlement })
+
+      await settle(() => Promise.all([flow.syncAccess(), flow.purchase(PRODUCT_ID)]))
+
+      expect(state()).toMatchObject({ flow: 'idle', access: ACTIVE })
+    })
   })
 
   it('loads the product catalog with its display price', async () => {

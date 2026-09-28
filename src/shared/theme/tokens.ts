@@ -70,6 +70,8 @@ export const fontFamily = {
  * text enlarged by the user never clips.
  */
 export const typography = {
+  /** Ours: the paywall's title and price. Figma's chat screen has no text above 14. */
+  headline: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 28 },
   title: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20 },
   body: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20 },
   bodyStrong: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20 },

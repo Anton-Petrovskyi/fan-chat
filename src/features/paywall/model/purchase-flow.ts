@@ -96,6 +96,18 @@ export class PurchaseFlow {
     })
   }
 
+  /**
+   * Re-reads access from the backend, which owns it; the entitlement is only a cache. Not a flow:
+   * the machine applies the answer between flows and drops it if a confirmation landed meanwhile.
+   * On any error the cache stays as it is.
+   */
+  async syncAccess(): Promise<void> {
+    const expected = this.entitlement.getState().access
+    const [error, access] = await tryCatch(() => this.billingBackend.getAccess())
+    if (error) return logger.info('Access was not synced; keeping the cached access', error)
+    await this.dispatch({ type: 'accessSynced', access, expected })
+  }
+
   /** Returns false when the backend could not be asked. */
   private async confirm(transactionId: string): Promise<boolean> {
     const [error, access] = await tryCatch(() => this.billingBackend.confirmPurchase(transactionId))
