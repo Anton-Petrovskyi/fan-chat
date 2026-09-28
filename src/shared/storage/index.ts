@@ -1,3 +1,4 @@
+export { readJson, writeJson } from './json-storage'
 export type { KeyValueStorage } from './key-value-storage'
 export { MemoryStorage } from './memory-storage'
 export { SqliteKvStorage } from './sqlite-kv-storage'

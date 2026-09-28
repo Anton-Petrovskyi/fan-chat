@@ -1,2 +1,9 @@
-// App constants: page size, history size and seed, message length, free quota (Chunk 1).
-export {}
+export {
+  CONFIRMATION_DELAY_MS,
+  FREE_MESSAGE_QUOTA,
+  HISTORY_SEED,
+  HISTORY_SIZE,
+  MAX_MESSAGE_LENGTH,
+  MOCK_LATENCY_MS,
+  PAGE_SIZE,
+} from './constants'
