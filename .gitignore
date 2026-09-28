@@ -36,8 +36,6 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
-
 # generated native folders
 /ios
 /android
@@ -47,3 +45,6 @@ example
 
 # Claude Code
 .claude/
+CLAUDE.md
+
+.local/
