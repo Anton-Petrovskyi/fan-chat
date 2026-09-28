@@ -428,4 +428,18 @@ describe('SyncEngine: failures and order', () => {
 
     expect(recent(app.chat)).toEqual(['fine · sent'])
   })
+
+  it('edit takes a refused message out of the outbox and gives its text back for the composer', async () => {
+    const app = await launch()
+    await app.services.faults.set({ failNextSend: 'non-recoverable' })
+    const refused = await app.send('refused')
+    await idle()
+
+    const text = await app.chat.engine.takeBack(refused)
+    const again = await app.chat.engine.takeBack(refused)
+
+    expect(text).toBe('refused')
+    expect(again).toBeNull()
+    expect(app.chat.outbox.getState().items).toEqual([])
+  })
 })

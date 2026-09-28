@@ -95,6 +95,17 @@ export class SyncEngine {
     return this.deps.outbox.getState().discard(clientId)
   }
 
+  /**
+   * "Edit" on a message refused for its text: takes it out of the outbox and returns the text for
+   * the composer. `null` when the message is not a failed one (any more).
+   */
+  async takeBack(clientId: string): Promise<string | null> {
+    const item = this.deps.outbox.getState().items.find((entry) => entry.clientId === clientId)
+    if (item?.status !== 'failed') return null
+    await this.deps.outbox.getState().discard(clientId)
+    return item.text
+  }
+
   /** Sends every queued message, one at a time. Calls made before a pass starts share it. */
   flush(): Promise<void> {
     this.pendingFlush ??= this.work.run(async () => {
@@ -108,7 +119,7 @@ export class SyncEngine {
   async refreshQuota(): Promise<void> {
     const [error, quota] = await tryCatch(() => this.deps.chatApi.fetchQuota())
     if (error) return logger.warn('Could not load the message quota', error)
-    this.deps.thread.getState().setQuota(quota)
+    await this.deps.thread.getState().setQuota(quota)
   }
 
   /** A lost response goes back to the queue by itself; what was missed arrives before anything is sent. */
@@ -180,7 +191,7 @@ export class SyncEngine {
     await this.apply([response.message])
     // Done even if the server echoed another client id (the legacy per-attempt policy).
     await outbox.getState().confirm([clientId])
-    thread.getState().setQuota(response.quota)
+    await thread.getState().setQuota(response.quota)
     this.catchUpIfGap()
   }
 

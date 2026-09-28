@@ -1,4 +1,4 @@
-import type { OutgoingMessage, SendError, ServerMessage } from '@/entities/message'
+import type { MessageQuota, OutgoingMessage, SendError, ServerMessage } from '@/entities/message'
 import { API_ERROR_RECOVERABLE } from '@/shared/api'
 import { isRecord } from '@/shared/lib'
 
@@ -7,6 +7,8 @@ export type ThreadCache = {
   lastSeq: number
   /** The newest confirmed messages, ascending seq. */
   messages: readonly ServerMessage[]
+  /** The last allowance the server gave. Missing in caches written before it was kept. */
+  quota?: MessageQuota | null
 }
 
 /** What the outbox store keeps under `STORAGE_KEYS.clientOutbox`. */
@@ -21,7 +23,8 @@ export function isThreadCache(value: unknown): value is ThreadCache {
     isRecord(value) &&
     typeof value.lastSeq === 'number' &&
     Array.isArray(value.messages) &&
-    value.messages.every(isServerMessage)
+    value.messages.every(isServerMessage) &&
+    (value.quota === undefined || value.quota === null || isMessageQuota(value.quota))
   )
 }
 
@@ -39,6 +42,12 @@ function isServerMessage(value: unknown): value is ServerMessage {
     typeof value.createdAt === 'number' &&
     (value.clientId === undefined || typeof value.clientId === 'string')
   )
+}
+
+function isMessageQuota(value: unknown): value is MessageQuota {
+  if (!isRecord(value)) return false
+  if (value.kind === 'unlimited') return true
+  return value.kind === 'limited' && typeof value.limit === 'number' && typeof value.remaining === 'number'
 }
 
 function isOutgoingMessage(value: unknown): value is OutgoingMessage {

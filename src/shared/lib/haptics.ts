@@ -18,8 +18,16 @@ const NOTIFICATION_TYPES = {
  */
 export const haptics = {
   notify(kind: NotificationHaptic): void {
-    void tryCatch(() => Haptics.notificationAsync(NOTIFICATION_TYPES[kind])).then(([error]) => {
-      if (error) logger.debug('Haptic feedback was not played', error)
-    })
+    play(() => Haptics.notificationAsync(NOTIFICATION_TYPES[kind]))
   },
+  /** A light tap: a control did what was asked (a message was sent). */
+  impact(): void {
+    play(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light))
+  },
+}
+
+function play(feedback: () => Promise<void>): void {
+  void tryCatch(feedback).then(([error]) => {
+    if (error) logger.debug('Haptic feedback was not played', error)
+  })
 }

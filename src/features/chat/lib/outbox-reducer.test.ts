@@ -1,6 +1,6 @@
 import type { OutgoingMessage, SendError } from '@/entities/message'
 
-import { nextToSend, outboxReducer, recoverAfterRestart } from './outbox-reducer'
+import { nextToSend, outboxReducer, recoverAfterRestart, wasEnqueued } from './outbox-reducer'
 import type { OutboxAction } from './outbox-reducer'
 
 const queued = (clientId: string): OutgoingMessage => ({
@@ -99,5 +99,15 @@ describe('nextToSend', () => {
 
     expect(nextToSend(items)?.clientId).toBe('b')
     expect(nextToSend([])).toBeNull()
+  })
+})
+
+describe('wasEnqueued', () => {
+  it('is true only when a new message was written, not for status changes or removals', () => {
+    const before = [queued('a')]
+
+    expect(wasEnqueued(before, run(before, { type: 'enqueued', item: queued('b') }))).toBe(true)
+    expect(wasEnqueued(before, run(before, { type: 'sendStarted', clientId: 'a' }))).toBe(false)
+    expect(wasEnqueued(before, [])).toBe(false)
   })
 })

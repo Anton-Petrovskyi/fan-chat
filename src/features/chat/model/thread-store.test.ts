@@ -69,6 +69,36 @@ describe('thread store', () => {
     expect(state()).toBe(before)
   })
 
+  it('keeps the last quota the server gave, so a relaunch while offline shows the last count', async () => {
+    const { storage, state } = setup()
+    await state().receiveNewestPage(range(1, 10), PAGE_SIZE)
+
+    await state().setQuota({ kind: 'limited', limit: 5, remaining: 2 })
+    const restarted = setup(storage)
+
+    expect(restarted.state().quota).toEqual({ kind: 'limited', limit: 5, remaining: 2 })
+    expect(restarted.state().lastSeq).toBe(10)
+  })
+
+  it('reads a cache written before the quota was kept, with the quota not known yet', async () => {
+    const storage = new MemoryStorage()
+    await storage.setItem(STORAGE_KEYS.clientThread, JSON.stringify({ lastSeq: 1, messages: [message(1)] }))
+
+    const { state } = setup(storage)
+
+    expect(state()).toMatchObject({ lastSeq: 1, quota: null })
+  })
+
+  it('does not write the cache again for the same quota', async () => {
+    const { storage, state } = setup()
+    await state().setQuota({ kind: 'unlimited' })
+    const setItem = jest.spyOn(storage, 'setItem')
+
+    await state().setQuota({ kind: 'unlimited' })
+
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
   it('starts empty when the cache is unreadable', async () => {
     const storage = new MemoryStorage()
     await storage.setItem(STORAGE_KEYS.clientThread, '{"lastSeq":"ten"}')
@@ -81,7 +111,7 @@ describe('thread store', () => {
   it('reset empties the conversation and its cache, so a relaunch also starts from a first load', async () => {
     const { storage, state } = setup()
     await state().receiveNewestPage(range(951, 1_000), PAGE_SIZE)
-    state().setQuota({ kind: 'unlimited' })
+    await state().setQuota({ kind: 'unlimited' })
 
     await state().reset()
 

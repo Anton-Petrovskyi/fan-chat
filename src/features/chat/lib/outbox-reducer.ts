@@ -99,3 +99,9 @@ function updateEvery(
   const next = items.map(update)
   return next.every((item, index) => item === items[index]) ? items : next
 }
+
+/** True when the user just wrote a message: enqueueing appends an item the outbox did not have. */
+export function wasEnqueued(before: readonly OutgoingMessage[], after: readonly OutgoingMessage[]): boolean {
+  const newest = after.at(-1)
+  return newest !== undefined && !before.some((item) => item.clientId === newest.clientId)
+}

@@ -18,7 +18,10 @@ export type ThreadState = {
   lastSeq: number
   hasMoreOlder: boolean
   isLoadingOlder: boolean
-  /** From the last send or quota fetch; `null` until the server has said. */
+  /**
+   * From the last send or quota fetch, kept in the cache so a relaunch while offline still shows
+   * the last count. `null` until the server has said once.
+   */
   quota: MessageQuota | null
   /** First launch: the newest page. Its last seq becomes `lastSeq`. */
   receiveNewestPage(page: readonly ServerMessage[], limit: number): Promise<void>
@@ -26,7 +29,8 @@ export type ThreadState = {
   /** Pushes, catch-up pages and send responses. */
   receive(messages: readonly ServerMessage[]): Promise<void>
   setLoadingOlder(isLoadingOlder: boolean): void
-  setQuota(quota: MessageQuota): void
+  /** Shown at once; resolves when the cache has it (a failed write is only logged). */
+  setQuota(quota: MessageQuota): Promise<void>
   /**
    * "Reset everything": empty, as on a first launch, and the cache is removed. Rejects when the
    * cache could not be removed, so the caller can say the reset did not finish.
@@ -52,10 +56,10 @@ export function createThreadStore({ storage }: ThreadStoreDeps): ThreadStore {
   let lastWritten: ThreadCache | null = cached
 
   return createStore<ThreadState>()((set, get) => {
-    /** Writes `lastSeq` and the newest page when either changed. Writes land in call order. */
+    /** Writes `lastSeq`, the newest page and the quota when one changed. Writes land in call order. */
     const persist = async () => {
-      const { lastSeq, messages } = get()
-      const next: ThreadCache = { lastSeq, messages: messages.slice(-PAGE_SIZE) }
+      const { lastSeq, messages, quota } = get()
+      const next: ThreadCache = { lastSeq, messages: messages.slice(-PAGE_SIZE), quota }
       if (lastWritten && isSameCache(lastWritten, next)) return
       lastWritten = next
       const [error] = await tryCatch(() =>
@@ -70,7 +74,7 @@ export function createThreadStore({ storage }: ThreadStoreDeps): ThreadStore {
       // Only the newest page is cached; whether more exists is learned from the next older page.
       hasMoreOlder: (cached?.messages.length ?? 0) > 0,
       isLoadingOlder: false,
-      quota: null,
+      quota: cached?.quota ?? null,
 
       async receiveNewestPage(page, limit) {
         set((state) => {
@@ -104,7 +108,11 @@ export function createThreadStore({ storage }: ThreadStoreDeps): ThreadStore {
       },
 
       setLoadingOlder: (isLoadingOlder) => set({ isLoadingOlder }),
-      setQuota: (quota) => set({ quota }),
+      async setQuota(quota) {
+        if (isSameQuota(get().quota, quota)) return
+        set({ quota })
+        await persist()
+      },
 
       async reset() {
         lastWritten = null
@@ -119,7 +127,14 @@ export function createThreadStore({ storage }: ThreadStoreDeps): ThreadStore {
 function isSameCache(a: ThreadCache, b: ThreadCache): boolean {
   return (
     a.lastSeq === b.lastSeq &&
+    isSameQuota(a.quota ?? null, b.quota ?? null) &&
     a.messages.length === b.messages.length &&
     a.messages.every((message, index) => message === b.messages[index])
   )
+}
+
+function isSameQuota(a: MessageQuota | null, b: MessageQuota | null): boolean {
+  if (a === null || b === null) return a === b
+  if (a.kind === 'unlimited' || b.kind === 'unlimited') return a.kind === b.kind
+  return a.limit === b.limit && a.remaining === b.remaining
 }

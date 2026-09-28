@@ -1,6 +1,7 @@
 import type { ClientIdPolicy } from '@/features/chat/lib/client-id-policy'
 import type { ChatApi } from '@/shared/api'
-import type { Clock, IdGenerator } from '@/shared/lib'
+import { createEmitter } from '@/shared/lib'
+import type { Clock, Emitter, IdGenerator } from '@/shared/lib'
 import type { KeyValueStorage } from '@/shared/storage'
 
 import { createConnectionStore } from './connection-store'
@@ -30,6 +31,8 @@ export type ChatRuntime = {
   connection: ConnectionStore
   engine: SyncEngine
   pagination: Pagination
+  /** Text taken back from a failed message ("Edit"), for the composer to show. */
+  edits: Emitter<string>
 }
 
 /**
@@ -50,5 +53,5 @@ export function createChatRuntime({
   const connection = createConnectionStore(online)
   const engine = new SyncEngine({ chatApi, outbox, thread, connection, getIdPolicy, ids })
   const pagination = createPagination({ chatApi, thread, connection })
-  return { thread, outbox, connection, engine, pagination }
+  return { thread, outbox, connection, engine, pagination, edits: createEmitter<string>() }
 }
